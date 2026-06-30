@@ -4,10 +4,11 @@
 
 - Cursor SDK via `@cursor/sdk`, isolated behind the `src/llm/` provider boundary.
 - Anthropic Claude via `@anthropic-ai/sdk`, also isolated behind the same provider boundary.
+- OpenAI via `openai`, also isolated behind the same provider boundary.
 - The review path now runs through whichever provider is selected in `LLM_PROVIDER`.
 - The remediation path still uses a Cursor cloud agent with `cloud: { repos, autoCreatePR: false, skipReviewerRequest: true }`.
 - The current implementation is still mixed-capability:
-  - review can run through Cursor or Claude
+  - review can run through Cursor, Claude, or OpenAI
   - remediation still runs in Cursor cloud and performs git clone / commit / push inside that runtime
 
 ## Cursor-Specific Files
@@ -16,6 +17,7 @@
 - `src/llm/factory.ts` for provider registry and construction.
 - `src/llm/providers/cursor.ts` for the Cursor-specific SDK integration.
 - `src/llm/providers/claude.ts` for the Anthropic SDK integration.
+- `src/llm/providers/openai.ts` for the OpenAI SDK integration.
 - `src/orchestrator.ts` for loading config and passing the provider into both agents.
 - `package.json` for the direct `@cursor/sdk` dependency.
 - `README.md` and `.env.example` for Cursor-specific setup text.
@@ -31,6 +33,7 @@
 - A single provider API key is sufficient for all LLM work.
 - The Cursor provider accepts Cursor model ids directly.
 - Claude review runs against local runtime with only diff text.
+- OpenAI review runs against local runtime with only diff text.
 - Remediation requires cloud execution plus repo cloning from Azure DevOps.
 - Provider runtime errors are normalized as `LlmProviderError`.
 - The app currently assumes the provider can also execute repository changes, commit, and push. That is not a portable provider concern and must be separated from provider selection.
@@ -68,9 +71,11 @@
 - `LLM_PROVIDER`
 - `CURSOR_API_KEY`
 - `CLAUDE_API_KEY` or `ANTHROPIC_API_KEY`
+- `OPENAI_API_KEY`
 - `AZURE_DEVOPS_TOKEN`
 - `LLM_MODEL`
 - `CLAUDE_MODEL`
+- `OPENAI_MODEL`
 - Optional:
   - `GIT_AUTHOR_NAME`
   - `GIT_AUTHOR_EMAIL`

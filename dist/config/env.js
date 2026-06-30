@@ -6,9 +6,11 @@ function loadAppConfig() {
     const cursorApiKey = process.env.CURSOR_API_KEY?.trim();
     const claudeApiKey = process.env.CLAUDE_API_KEY?.trim() ||
         process.env.ANTHROPIC_API_KEY?.trim();
+    const openaiApiKey = process.env.OPENAI_API_KEY?.trim();
     const azureDevOpsToken = process.env.AZURE_DEVOPS_TOKEN?.trim();
     const reviewModelId = process.env.LLM_MODEL?.trim() || undefined;
     const claudeModelId = process.env.CLAUDE_MODEL?.trim() || undefined;
+    const openaiModelId = process.env.OPENAI_MODEL?.trim() || undefined;
     const missing = [];
     if (!azureDevOpsToken)
         missing.push("AZURE_DEVOPS_TOKEN");
@@ -17,6 +19,8 @@ function loadAppConfig() {
     if (provider === "claude" && !claudeApiKey) {
         missing.push("CLAUDE_API_KEY or ANTHROPIC_API_KEY");
     }
+    if (provider === "openai" && !openaiApiKey)
+        missing.push("OPENAI_API_KEY");
     if (missing.length > 0) {
         console.error(`Missing required environment variables: ${missing.join(", ")}\n` +
             `Copy .env.example to .env and fill in the values.`);
@@ -26,8 +30,10 @@ function loadAppConfig() {
         provider,
         cursorApiKey,
         claudeApiKey,
+        openaiApiKey,
         azureDevOpsToken: azureDevOpsToken,
         reviewModelId,
         claudeModelId,
+        openaiModelId,
     };
 }

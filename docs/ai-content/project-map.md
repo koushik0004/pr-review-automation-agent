@@ -4,7 +4,7 @@
 
 - TypeScript CLI application that reviews Azure DevOps pull requests and optionally remediates issues.
 - Entry point: `src/orchestrator.ts`.
-- LLM access goes through a provider-neutral `src/llm/` boundary, with Cursor and Claude implemented.
+- LLM access goes through a provider-neutral `src/llm/` boundary, with Cursor, Claude, and OpenAI implemented.
 - ADO integration is handled directly through `azure-devops-node-api` plus a small `fetch`-based REST helper for file contents.
 
 ## Runtime Flow
@@ -31,7 +31,7 @@
 
 - `src/orchestrator.ts` coordinates CLI parsing, ADO fetches, review posting, and remediation decisions.
 - `src/ado/client.ts` owns PR URL parsing, PR metadata loading, diff construction, and thread updates.
-- `src/llm/` owns provider selection, Cursor/Claude SDK integration, and normalized request/response handling.
+- `src/llm/` owns provider selection, Cursor/Claude/OpenAI SDK integration, and normalized request/response handling.
 - `src/agents/review-agent.ts` sends the PR diff through the provider and parses JSON comments from the response.
 - `src/agents/remediation-agent.ts` sends one comment at a time through the provider with repo access for fixes.
 - `src/types.ts` holds shared PR, diff, and review comment types.
@@ -40,6 +40,7 @@
 
 - The Cursor implementation is isolated in `src/llm/providers/cursor.ts`.
 - The Claude implementation is isolated in `src/llm/providers/claude.ts`.
+- The OpenAI implementation is isolated in `src/llm/providers/openai.ts`.
 - The provider boundary still uses Cursor local/cloud execution shapes internally for remediation.
 - Error handling is normalized through `LlmProviderError` at the boundary.
 - The code still assumes the Cursor provider supports `local` and `cloud` execution shapes.

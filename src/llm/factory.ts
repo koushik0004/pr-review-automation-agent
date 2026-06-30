@@ -1,28 +1,33 @@
 import type { LlmProvider } from "./provider";
-import { createCursorProvider } from "./providers/cursor";
 import { createClaudeProvider } from "./providers/claude";
+import { createCursorProvider } from "./providers/cursor";
+import { createOpenAIProvider } from "./providers/openai";
 import {
   LlmProviderError,
   type ClaudeProviderConfig,
   type CursorProviderConfig,
+  type OpenAIProviderConfig,
 } from "./types";
 
 export interface ProviderSelectionConfig {
   provider: string;
   cursorApiKey?: string;
   claudeApiKey?: string;
+  openaiApiKey?: string;
   reviewModelId?: string;
   claudeModelId?: string;
+  openaiModelId?: string;
 }
 
 const PROVIDERS: Record<
   string,
   (
-    config: CursorProviderConfig | ClaudeProviderConfig
+    config: CursorProviderConfig | ClaudeProviderConfig | OpenAIProviderConfig
   ) => LlmProvider
 > = {
   cursor: createCursorProvider,
   claude: createClaudeProvider,
+  openai: createOpenAIProvider,
 };
 
 export function createLlmProvider(
@@ -48,10 +53,21 @@ export function createLlmProvider(
     );
   }
 
+  if (config.provider === "openai" && !config.openaiApiKey) {
+    throw new Error("Missing required environment variable: OPENAI_API_KEY");
+  }
+
   if (config.provider === "claude") {
     return providerFactory({
       apiKey: config.claudeApiKey!,
       modelId: config.claudeModelId,
+    });
+  }
+
+  if (config.provider === "openai") {
+    return providerFactory({
+      apiKey: config.openaiApiKey!,
+      modelId: config.openaiModelId,
     });
   }
 

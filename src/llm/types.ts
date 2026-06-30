@@ -45,6 +45,11 @@ export interface ClaudeProviderConfig {
   modelId?: string;
 }
 
+export interface OpenAIProviderConfig {
+  apiKey: string;
+  modelId?: string;
+}
+
 export type LlmProviderErrorCode =
   | "unsupported-provider"
   | "agent-create-failed"

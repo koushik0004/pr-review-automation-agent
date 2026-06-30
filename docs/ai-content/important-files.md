@@ -8,6 +8,7 @@
 - `src/llm/factory.ts` - provider registry and construction.
 - `src/llm/providers/cursor.ts` - Cursor-specific SDK adapter.
 - `src/llm/providers/claude.ts` - Anthropic Claude SDK adapter.
+- `src/llm/providers/openai.ts` - OpenAI SDK adapter.
 - `src/agents/review-agent.ts` - review prompt, provider call, and JSON parsing.
 - `src/agents/remediation-agent.ts` - remediation prompt, provider call, and cloud execution.
 - `src/types.ts` - Shared types for PR metadata, review comments, and changed files.
