@@ -1,7 +1,6 @@
 # Current Task
 
-- Analyze the codebase structure.
-- Map where Cursor is coupled into review and remediation flows.
-- Identify files that must change for future Claude, OpenAI, or OpenRouter support.
-- Do not edit application source code.
-
+- Audit the current provider implementation and plan a provider-neutral migration.
+- Cursor coupling has been mapped in the review agent, remediation agent, and orchestrator.
+- Next step is to introduce a provider abstraction before adding Claude, OpenAI, or OpenRouter adapters.
+- Do not edit application source code in this step.
