@@ -1,5 +1,6 @@
-import { Agent, CursorAgentError } from "@cursor/sdk";
 import type { ReviewComment } from "../types";
+import type { LlmProvider } from "../llm/provider";
+import { LlmProviderError } from "../llm/types";
 
 const REVIEW_PROMPT = (diffText: string) => `
 You are a senior software engineer performing a thorough code review. Analyse the following 
@@ -36,53 +37,35 @@ ${diffText}
 
 export async function runReviewAgent(
   diffText: string,
-  apiKey: string
+  provider: LlmProvider
 ): Promise<ReviewComment[]> {
   console.log("\n[Review Agent] Starting PR analysis...");
 
-  const agent = await Agent.create({
-    apiKey,
-    model: { id: "claude-sonnet-4-6" },
-    local: { cwd: process.cwd() },
-  });
-
   try {
-    const run = await agent.send(REVIEW_PROMPT(diffText));
-
-    // Stream for progress indication; accumulate text as it arrives
-    let fullText = "";
-    if (run.supports("stream")) {
-      for await (const event of run.stream()) {
-        if (event.type === "assistant") {
-          for (const block of event.message.content) {
-            if (block.type === "text") {
-              process.stdout.write(".");
-              fullText += block.text;
-            }
-          }
-        }
-      }
-      process.stdout.write("\n");
-    }
-
-    const result = await run.wait();
+    const result = await provider.run({
+      kind: "review",
+      prompt: REVIEW_PROMPT(diffText),
+      runtime: {
+        kind: "local",
+        cwd: process.cwd(),
+      },
+    });
 
     if (result.status === "error") {
-      throw new Error(`Review Agent run failed (run id: ${result.id})`);
-    }
-
-    // result.result holds the agent's final output text
-    const responseText = fullText || result.result || "";
-    return parseComments(responseText);
-  } catch (err) {
-    if (err instanceof CursorAgentError) {
       throw new Error(
-        `Review Agent failed to start: ${err.message} (retryable: ${err.isRetryable})`
+        `Review Agent run failed (run id: ${result.runId ?? "unknown"})`
       );
     }
+
+    return parseComments(result.text);
+  } catch (err) {
+    if (err instanceof LlmProviderError) {
+      throw new Error(
+        `Review Agent failed to start via ${err.provider}: ${err.message} (retryable: ${err.retryable})`
+      );
+    }
+
     throw err;
-  } finally {
-    await agent[Symbol.asyncDispose]();
   }
 }
 

@@ -1,15 +1,19 @@
 import "dotenv/config";
 import * as readline from "readline";
 import { AdoClient, buildDiffText, parsePrUrl } from "./ado/client";
+import { loadAppConfig } from "./config/env";
 import { runReviewAgent } from "./agents/review-agent";
 import { runRemediationAgent } from "./agents/remediation-agent";
+import { createLlmProvider } from "./llm/factory";
 import type { ReviewComment } from "./types";
 
 // ─── Entry Point ─────────────────────────────────────────────────────────────
 
 async function main() {
   const prUrl = getPrUrl();
-  const { apiKey, pat } = loadCredentials();
+  const config = loadAppConfig();
+  const provider = createLlmProvider(config);
+  const pat = config.azureDevOpsToken;
   const flags = parseFlags();
 
   const { org, project, repo, prId } = parsePrUrl(prUrl);
@@ -46,7 +50,7 @@ async function main() {
 
   // ── 2. Run the Review Agent ───────────────────────────────────────────────
   console.log("\n[Review Agent] Analysing diff (this may take a moment)...");
-  const comments = await runReviewAgent(diffText, apiKey);
+  const comments = await runReviewAgent(diffText, provider);
 
   if (comments.length === 0) {
     console.log("\n✅ Review Agent found no issues. PR looks good!");
@@ -91,7 +95,7 @@ async function main() {
 
     if (decision === "fix") {
       console.log(`\n[Remediation Agent] Spawning fix for issue ${oneBasedIndex}/${comments.length}...`);
-      const result = await runRemediationAgent(comment, meta, apiKey, pat);
+      const result = await runRemediationAgent(comment, meta, provider, pat);
 
       if (result.success) {
         fixedCount++;
@@ -204,25 +208,6 @@ function getPrUrl(): string {
     "\n  (no flag)        Interactive prompt per issue (requires a TTY)\n"
   );
   process.exit(1);
-}
-
-function loadCredentials(): { apiKey: string; pat: string } {
-  const apiKey = process.env.CURSOR_API_KEY;
-  const pat = process.env.AZURE_DEVOPS_TOKEN;
-
-  const missing: string[] = [];
-  if (!apiKey) missing.push("CURSOR_API_KEY");
-  if (!pat) missing.push("AZURE_DEVOPS_TOKEN");
-
-  if (missing.length > 0) {
-    console.error(
-      `Missing required environment variables: ${missing.join(", ")}\n` +
-        `Copy .env.example to .env and fill in the values.`
-    );
-    process.exit(1);
-  }
-
-  return { apiKey: apiKey!, pat: pat! };
 }
 
 function printComment(

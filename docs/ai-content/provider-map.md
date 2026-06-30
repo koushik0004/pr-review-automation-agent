@@ -2,43 +2,44 @@
 
 ## Current Provider
 
-- Cursor SDK via `@cursor/sdk`.
-- The review path uses `Agent.create({ apiKey, model: { id: "claude-sonnet-4-6" }, local: { cwd } })`.
-- The remediation path uses `Agent.create({ apiKey, cloud: { repos, autoCreatePR: false, skipReviewerRequest: true } })`.
+- Cursor SDK via `@cursor/sdk`, now isolated behind the `src/llm/` provider boundary.
+- The review path still uses a local Cursor agent with `model: { id: "claude-sonnet-4-6" }` unless `LLM_MODEL` overrides it.
+- The remediation path still uses a Cursor cloud agent with `cloud: { repos, autoCreatePR: false, skipReviewerRequest: true }`.
 - The current implementation is both provider-specific and runtime-specific:
   - review runs locally inside the Cursor SDK agent runtime
   - remediation runs in Cursor cloud and performs git clone / commit / push inside that runtime
 
 ## Cursor-Specific Files
 
-- `src/agents/review-agent.ts`
-- `src/agents/remediation-agent.ts`
-- `src/orchestrator.ts` for loading `CURSOR_API_KEY` and passing it into both agents.
+- `src/config/env.ts` for loading provider selection and credentials.
+- `src/llm/factory.ts` for provider registry and construction.
+- `src/llm/providers/cursor.ts` for the Cursor-specific SDK integration.
+- `src/orchestrator.ts` for loading config and passing the provider into both agents.
 - `package.json` for the direct `@cursor/sdk` dependency.
 - `README.md` and `.env.example` for Cursor-specific setup text.
 
-## API Client Files
+## Provider Call Sites
 
-- `src/agents/review-agent.ts` uses the Cursor SDK to analyze diff text and return structured JSON.
-- `src/agents/remediation-agent.ts` uses the Cursor SDK to edit the cloned repo in cloud execution.
-- `src/orchestrator.ts` wires the agent calls together but does not abstract provider choice.
+- `src/agents/review-agent.ts` sends the PR diff through the provider and parses structured JSON comments.
+- `src/agents/remediation-agent.ts` sends one comment at a time through the provider and interprets the run result.
+- `src/orchestrator.ts` wires the agent calls together and now receives a provider instance from the factory.
 
 ## Provider Assumptions
 
 - A single provider API key is sufficient for all LLM work.
-- The SDK accepts Cursor model ids directly.
+- The Cursor provider accepts Cursor model ids directly.
 - Review can run against local runtime with only diff text.
 - Remediation requires cloud execution plus repo cloning from Azure DevOps.
-- Errors are surfaced as `CursorAgentError`.
+- Provider runtime errors are normalized as `LlmProviderError`.
 - The app currently assumes the provider can also execute repository changes, commit, and push. That is not a portable provider concern and must be separated from provider selection.
 
 ## Audit Findings
 
 ### Hardcoded Cursor Usage
 
-- Direct `@cursor/sdk` imports in both agents.
-- `CursorAgentError`-specific error handling.
-- `Agent.create` configuration objects that are Cursor-shaped, not provider-neutral.
+- Direct `@cursor/sdk` import is confined to `src/llm/providers/cursor.ts`.
+- Cursor-specific error handling is confined to the Cursor provider.
+- `Agent.create` configuration objects are still Cursor-shaped inside the Cursor provider, which is expected for the adapter.
 
 ### Model and Prompt Coupling
 
@@ -62,54 +63,76 @@
 
 ## Environment Variables
 
+- `LLM_PROVIDER`
 - `CURSOR_API_KEY`
 - `AZURE_DEVOPS_TOKEN`
+- `LLM_MODEL`
 - Optional:
   - `GIT_AUTHOR_NAME`
   - `GIT_AUTHOR_EMAIL`
 
 ## Places That Must Change for Claude/OpenAI/OpenRouter
 
-- Replace direct `@cursor/sdk` usage in `src/agents/review-agent.ts`.
-- Replace direct `@cursor/sdk` usage in `src/agents/remediation-agent.ts`.
-- Introduce provider selection and dispatch in `src/orchestrator.ts` or a shared provider layer.
-- Replace `CURSOR_API_KEY`-only credential loading with provider-specific config.
-- Remove model-id and runtime assumptions that are Cursor-specific.
+- Replace direct `@cursor/sdk` usage in `src/agents/review-agent.ts` and `src/agents/remediation-agent.ts`.
+- Keep provider selection in the shared config loader and provider factory.
+- Remove any remaining Cursor-specific runtime assumptions from callers outside `src/llm/providers/cursor.ts`.
 - Update `package.json` dependencies when provider clients are added.
 - Update `README.md`, `.env.example`, and AI context docs to describe selectable providers.
 
 ## Proposed Provider Interface
 
-Introduce a provider-neutral interface that separates LLM generation from execution:
+Introduce a provider-neutral interface that separates caller code from provider-specific runtimes:
 
 ```ts
 interface LlmProvider {
-  id: "cursor" | "claude" | "openai" | "openrouter";
-  review(diffText: string, options: ReviewOptions): Promise<ReviewComment[]>;
-  summarizeRun?(...): Promise<ProviderRunInfo>;
+  id: string;
+  run(request: LlmTaskRequest): Promise<LlmTaskResponse>;
 }
 
-interface RemediationStrategy {
-  fix(comment: ReviewComment, meta: PrMetadata, provider: LlmProvider): Promise<RemediationResult>;
+interface LlmTaskRequest {
+  kind: "review" | "remediation";
+  prompt: string;
+  runtime:
+    | { kind: "local"; cwd: string }
+    | {
+        kind: "cloud";
+        repos: { url: string; startingRef: string }[];
+        autoCreatePR: boolean;
+        skipReviewerRequest: boolean;
+      };
 }
 ```
 
-Preferred direction:
+Normalized response/error shape:
 
-- keep review generation behind `LlmProvider.review(...)`
-- move repository editing / git operations into a separate remediation executor
-- have the provider supply text, structured output, or patches, but not own the git lifecycle
+```ts
+interface LlmTaskResponse {
+  kind: "review" | "remediation";
+  status: "success" | "error";
+  text: string;
+  runId?: string;
+  retryable?: boolean;
+}
+
+class LlmProviderError extends Error {
+  provider: string;
+  code: "unsupported-provider" | "agent-create-failed" | "agent-run-failed";
+  retryable: boolean;
+}
+```
+
+Current implementation:
+
+- The review agent calls `provider.run(...)` with a local runtime and parses the returned text into `ReviewComment[]`.
+- The remediation agent calls `provider.run(...)` with a cloud runtime and keeps the current Cursor side effects intact.
+- The Cursor implementation is the only place that imports `@cursor/sdk`.
 
 ## Migration Plan
 
-1. Define a provider-neutral interface for review generation and error normalization.
-2. Split remediation into two layers: provider output generation and repo mutation / git execution.
-3. Add provider selection in config/env, with Cursor as the default fallback.
-4. Implement provider adapters one at a time behind the new interface.
-5. Replace raw JSON parsing with validated structured output parsing and provider-specific guards.
-6. Add timeout, retry, and backoff handling around provider calls.
-7. Add token / usage extraction where the provider exposes it, but keep it optional.
-8. Update docs, examples, and dependency wiring after the abstraction is stable.
+1. Add provider adapters one at a time behind the new registry.
+2. Replace the remaining Cursor runtime assumptions in remediation once a non-Cursor provider can express the same output contract.
+3. Add retry, timeout, and usage reporting around provider calls if the provider exposes them.
+4. Update docs, examples, and dependency wiring as each provider lands.
 
 ## Recommended Env Vars
 
@@ -126,16 +149,15 @@ Preferred direction:
 
 ## Migration Risk
 
-- Highest risk is the remediation path, because it currently depends on Cursor cloud to edit code, commit, and push.
-- Review parsing is brittle because it depends on a JSON array hidden inside free-form model text.
+- Highest risk is still the remediation path, because it currently depends on Cursor cloud to edit code, commit, and push.
+- Review parsing is still brittle because it depends on a JSON array hidden inside free-form model text.
 - Different providers will vary on structured output, streaming, tool use, and rate-limit behavior.
-- Without an execution abstraction, provider swaps will break remediation even if review generation works.
+- Without a second provider adapter, the abstraction is only a boundary, not a portability guarantee.
 
 ## Implementation Order
 
-1. Introduce provider config and a provider registry.
-2. Create a normalized review result contract and move parsing/validation there.
-3. Extract remediation execution out of the Cursor cloud agent assumption.
-4. Add the first non-Cursor provider adapter.
-5. Add retry/timeout policy and usage telemetry.
-6. Update CLI/docs and remove Cursor-only assumptions from the remaining code.
+1. Keep the registry boundary as the stable seam.
+2. Add the first non-Cursor provider adapter.
+3. Move remediation off the Cursor cloud assumption once the next provider can satisfy the same contract.
+4. Add retry/timeout policy and usage telemetry.
+5. Update CLI/docs and remove any remaining Cursor-only assumptions from the remaining code.

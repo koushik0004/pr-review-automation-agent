@@ -1,5 +1,6 @@
-import { Agent, CursorAgentError } from "@cursor/sdk";
 import type { PrMetadata, ReviewComment } from "../types";
+import type { LlmProvider } from "../llm/provider";
+import { LlmProviderError } from "../llm/types";
 
 const REMEDIATION_PROMPT = (
   comment: ReviewComment,
@@ -45,7 +46,7 @@ export interface RemediationResult {
 export async function runRemediationAgent(
   comment: ReviewComment,
   meta: PrMetadata,
-  apiKey: string,
+  provider: LlmProvider,
   pat: string
 ): Promise<RemediationResult> {
   console.log(
@@ -59,9 +60,11 @@ export async function runRemediationAgent(
   const startedAt = Date.now();
 
   try {
-    const agent = await Agent.create({
-      apiKey,
-      cloud: {
+    const result = await provider.run({
+      kind: "remediation",
+      prompt: REMEDIATION_PROMPT(comment, meta),
+      runtime: {
+        kind: "cloud",
         repos: [
           {
             url: buildCloneUrl(meta, pat),
@@ -72,32 +75,12 @@ export async function runRemediationAgent(
         skipReviewerRequest: true,
       },
     });
-
-    const run = await agent.send(REMEDIATION_PROMPT(comment, meta));
-
-    // Stream progress dots so the user can see the agent is working
-    if (run.supports("stream")) {
-      for await (const event of run.stream()) {
-        if (event.type === "assistant") {
-          for (const block of event.message.content) {
-            if (block.type === "text" && block.text.trim()) {
-              process.stdout.write(".");
-            }
-          }
-        }
-      }
-      process.stdout.write("\n");
-    }
-
-    const result = await run.wait();
     const elapsed = ((Date.now() - startedAt) / 1000).toFixed(1);
-
-    await agent[Symbol.asyncDispose]();
 
     if (result.status === "error") {
       return {
         success: false,
-        message: `Remediation run failed after ${elapsed}s (run id: ${result.id}). Check Cursor dashboard for details.`,
+        message: `Remediation run failed after ${elapsed}s (run id: ${result.runId ?? "unknown"}). Check Cursor dashboard for details.`,
       };
     }
 
@@ -106,10 +89,10 @@ export async function runRemediationAgent(
       message: `Fix committed and pushed to '${meta.sourceBranch}' in ${elapsed}s.`,
     };
   } catch (err) {
-    if (err instanceof CursorAgentError) {
+    if (err instanceof LlmProviderError) {
       return {
         success: false,
-        message: `Remediation Agent failed to start: ${err.message} (retryable: ${err.isRetryable})`,
+        message: `Remediation Agent failed to start via ${err.provider}: ${err.message} (retryable: ${err.retryable})`,
       };
     }
     return {

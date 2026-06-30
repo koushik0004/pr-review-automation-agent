@@ -1,6 +1,6 @@
 # Current Task
 
-- Audit the current provider implementation and plan a provider-neutral migration.
-- Cursor coupling has been mapped in the review agent, remediation agent, and orchestrator.
-- Next step is to introduce a provider abstraction before adding Claude, OpenAI, or OpenRouter adapters.
-- Do not edit application source code in this step.
+- Provider-neutral LLM abstraction has been added around the existing Cursor runtime.
+- The orchestrator now loads config/env once, creates a provider, and passes it into the review and remediation flows.
+- Next step is to add additional providers behind the same `LlmProvider` interface.
+- Keep Cursor as the default provider until a different provider is selected in env.

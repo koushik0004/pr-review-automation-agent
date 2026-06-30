@@ -1,7 +1,7 @@
 {
   "name": "pr-review-agent",
   "version": "1.0.0",
-  "description": "Azure DevOps PR Review + Remediation Agents powered by Cursor SDK",
+  "description": "Azure DevOps PR Review + Remediation Agents with pluggable LLM providers",
   "main": "dist/orchestrator.js",
   "scripts": {
     "start": "ts-node src/orchestrator.ts",
