@@ -5,10 +5,12 @@
 - Cursor SDK via `@cursor/sdk`, isolated behind the `src/llm/` provider boundary.
 - Anthropic Claude via `@anthropic-ai/sdk`, also isolated behind the same provider boundary.
 - OpenAI via `openai`, also isolated behind the same provider boundary.
+- OpenRouter via the OpenAI-compatible `openai` SDK, also isolated behind the same provider boundary.
 - The review path now runs through whichever provider is selected in `LLM_PROVIDER`.
 - The remediation path still uses a Cursor cloud agent with `cloud: { repos, autoCreatePR: false, skipReviewerRequest: true }`.
 - The current implementation is still mixed-capability:
   - review can run through Cursor, Claude, or OpenAI
+  - review can also run through OpenRouter
   - remediation still runs in Cursor cloud and performs git clone / commit / push inside that runtime
 
 ## Cursor-Specific Files
@@ -18,6 +20,7 @@
 - `src/llm/providers/cursor.ts` for the Cursor-specific SDK integration.
 - `src/llm/providers/claude.ts` for the Anthropic SDK integration.
 - `src/llm/providers/openai.ts` for the OpenAI SDK integration.
+- `src/llm/providers/openrouter.ts` for the OpenRouter SDK integration.
 - `src/orchestrator.ts` for loading config and passing the provider into both agents.
 - `package.json` for the direct `@cursor/sdk` dependency.
 - `README.md` and `.env.example` for Cursor-specific setup text.
@@ -72,10 +75,13 @@
 - `CURSOR_API_KEY`
 - `CLAUDE_API_KEY` or `ANTHROPIC_API_KEY`
 - `OPENAI_API_KEY`
+- `OPENROUTER_API_KEY`
 - `AZURE_DEVOPS_TOKEN`
 - `LLM_MODEL`
 - `CLAUDE_MODEL`
 - `OPENAI_MODEL`
+- `OPENROUTER_MODEL`
+- `OPENROUTER_BASE_URL`
 - Optional:
   - `GIT_AUTHOR_NAME`
   - `GIT_AUTHOR_EMAIL`

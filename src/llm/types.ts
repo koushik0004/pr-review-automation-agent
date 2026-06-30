@@ -50,6 +50,12 @@ export interface OpenAIProviderConfig {
   modelId?: string;
 }
 
+export interface OpenRouterProviderConfig {
+  apiKey: string;
+  modelId?: string;
+  baseUrl?: string;
+}
+
 export type LlmProviderErrorCode =
   | "unsupported-provider"
   | "agent-create-failed"
