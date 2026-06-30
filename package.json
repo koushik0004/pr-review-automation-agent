@@ -6,7 +6,8 @@
   "scripts": {
     "start": "ts-node src/orchestrator.ts",
     "build": "tsc",
-    "build:run": "tsc && node dist/orchestrator.js"
+    "build:run": "tsc && node dist/orchestrator.js",
+    "test": "node --test -r ts-node/register test/provider-integration.test.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.107.0",

@@ -1,8 +1,7 @@
 # Session Context
 
-- Task: map the codebase and identify Cursor-specific coupling without changing application code.
-- Current provider: Cursor SDK only.
-- The app is a TypeScript CLI for Azure DevOps PR review and remediation.
-- No source code has been modified in this step.
-- The AI context files are now initialized for follow-on provider work.
-
+- Task: validate all configured providers and fix small integration issues if needed.
+- Current provider boundary supports Cursor, Claude, OpenAI, and OpenRouter.
+- Provider selection is now normalized to lowercase before lookup.
+- Validation completed with `npm run build` and `npm test`.
+- A minimal Node test file was added to cover provider selection and config errors.

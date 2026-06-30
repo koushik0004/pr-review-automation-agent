@@ -13,7 +13,7 @@ export interface AppConfig {
 }
 
 export function loadAppConfig(): AppConfig {
-  const provider = process.env.LLM_PROVIDER?.trim() || "cursor";
+  const provider = process.env.LLM_PROVIDER?.trim().toLowerCase() || "cursor";
   const cursorApiKey = process.env.CURSOR_API_KEY?.trim();
   const claudeApiKey =
     process.env.CLAUDE_API_KEY?.trim() ||

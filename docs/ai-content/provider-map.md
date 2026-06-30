@@ -24,6 +24,7 @@
 - `src/orchestrator.ts` for loading config and passing the provider into both agents.
 - `package.json` for the direct `@cursor/sdk` dependency.
 - `README.md` and `.env.example` for Cursor-specific setup text.
+- Provider selection is normalized to lowercase before registry lookup so `LLM_PROVIDER` values are case-insensitive.
 
 ## Provider Call Sites
 
