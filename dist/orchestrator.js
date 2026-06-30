@@ -40,11 +40,12 @@ const env_1 = require("./config/env");
 const review_agent_1 = require("./agents/review-agent");
 const remediation_agent_1 = require("./agents/remediation-agent");
 const factory_1 = require("./llm/factory");
+let remediationProvider;
 // ─── Entry Point ─────────────────────────────────────────────────────────────
 async function main() {
     const prUrl = getPrUrl();
     const config = (0, env_1.loadAppConfig)();
-    const provider = (0, factory_1.createLlmProvider)(config);
+    const reviewProvider = (0, factory_1.createLlmProvider)(config);
     const pat = config.azureDevOpsToken;
     const flags = parseFlags();
     const { org, project, repo, prId } = (0, client_1.parsePrUrl)(prUrl);
@@ -78,7 +79,7 @@ async function main() {
     const diffText = (0, client_1.buildDiffText)(meta, changedFiles);
     // ── 2. Run the Review Agent ───────────────────────────────────────────────
     console.log("\n[Review Agent] Analysing diff (this may take a moment)...");
-    const comments = await (0, review_agent_1.runReviewAgent)(diffText, provider);
+    const comments = await (0, review_agent_1.runReviewAgent)(diffText, reviewProvider);
     if (comments.length === 0) {
         console.log("\n✅ Review Agent found no issues. PR looks good!");
         process.exit(0);
@@ -112,7 +113,7 @@ async function main() {
             ?? await askDecision();
         if (decision === "fix") {
             console.log(`\n[Remediation Agent] Spawning fix for issue ${oneBasedIndex}/${comments.length}...`);
-            const result = await (0, remediation_agent_1.runRemediationAgent)(comment, meta, provider, pat);
+            const result = await (0, remediation_agent_1.runRemediationAgent)(comment, meta, getRemediationProvider(config), pat);
             if (result.success) {
                 fixedCount++;
                 console.log(`  ✅ ${result.message}`);
@@ -228,6 +229,17 @@ async function askDecision() {
             resolve(trimmed === "f" || trimmed === "fix" ? "fix" : "ignore");
         });
     });
+}
+function getRemediationProvider(config) {
+    if (remediationProvider) {
+        return remediationProvider;
+    }
+    remediationProvider = (0, factory_1.createLlmProvider)({
+        provider: "cursor",
+        cursorApiKey: config.cursorApiKey,
+        reviewModelId: config.reviewModelId,
+    });
+    return remediationProvider;
 }
 // ─── Run ─────────────────────────────────────────────────────────────────────
 main().catch((err) => {

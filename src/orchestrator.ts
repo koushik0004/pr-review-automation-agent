@@ -5,14 +5,17 @@ import { loadAppConfig } from "./config/env";
 import { runReviewAgent } from "./agents/review-agent";
 import { runRemediationAgent } from "./agents/remediation-agent";
 import { createLlmProvider } from "./llm/factory";
+import type { LlmProvider } from "./llm/provider";
 import type { ReviewComment } from "./types";
+
+let remediationProvider: LlmProvider | undefined;
 
 // ─── Entry Point ─────────────────────────────────────────────────────────────
 
 async function main() {
   const prUrl = getPrUrl();
   const config = loadAppConfig();
-  const provider = createLlmProvider(config);
+  const reviewProvider = createLlmProvider(config);
   const pat = config.azureDevOpsToken;
   const flags = parseFlags();
 
@@ -50,7 +53,7 @@ async function main() {
 
   // ── 2. Run the Review Agent ───────────────────────────────────────────────
   console.log("\n[Review Agent] Analysing diff (this may take a moment)...");
-  const comments = await runReviewAgent(diffText, provider);
+  const comments = await runReviewAgent(diffText, reviewProvider);
 
   if (comments.length === 0) {
     console.log("\n✅ Review Agent found no issues. PR looks good!");
@@ -95,7 +98,12 @@ async function main() {
 
     if (decision === "fix") {
       console.log(`\n[Remediation Agent] Spawning fix for issue ${oneBasedIndex}/${comments.length}...`);
-      const result = await runRemediationAgent(comment, meta, provider, pat);
+      const result = await runRemediationAgent(
+        comment,
+        meta,
+        getRemediationProvider(config),
+        pat
+      );
 
       if (result.success) {
         fixedCount++;
@@ -243,6 +251,22 @@ async function askDecision(): Promise<"fix" | "ignore"> {
       }
     );
   });
+}
+
+function getRemediationProvider(
+  config: ReturnType<typeof loadAppConfig>
+): LlmProvider {
+  if (remediationProvider) {
+    return remediationProvider;
+  }
+
+  remediationProvider = createLlmProvider({
+    provider: "cursor",
+    cursorApiKey: config.cursorApiKey,
+    reviewModelId: config.reviewModelId,
+  });
+
+  return remediationProvider;
 }
 
 // ─── Run ─────────────────────────────────────────────────────────────────────

@@ -28,8 +28,10 @@ Edit `.env`:
 ```
 LLM_PROVIDER=cursor               # Selects the provider implementation
 CURSOR_API_KEY=cursor_...          # From https://cursor.com/dashboard/cloud-agents
+CLAUDE_API_KEY=sk-ant-...          # Or set ANTHROPIC_API_KEY instead
 AZURE_DEVOPS_TOKEN=your_pat_here   # ADO PAT with Code (Read & Write) + PR Threads (Read & Write)
 LLM_MODEL=claude-sonnet-4-6       # Optional override for the Cursor review model
+CLAUDE_MODEL=claude-sonnet-4-6    # Optional override for the Claude review model
 ```
 
 **Required PAT scopes in Azure DevOps:**
@@ -68,7 +70,8 @@ pr-review-agent/
 │   │   ├── provider.ts          # Provider interface
 │   │   ├── types.ts             # Normalized request/response/error types
 │   │   └── providers/
-│   │       └── cursor.ts        # Cursor SDK adapter
+│   │       ├── cursor.ts        # Cursor SDK adapter
+│   │       └── claude.ts        # Claude SDK adapter
 │   ├── ado/
 │   │   └── client.ts            # Azure DevOps API wrapper (no MCP needed)
 │   └── agents/
@@ -82,7 +85,9 @@ pr-review-agent/
 ## Notes
 
 - The Review Agent runs on local runtime (no files accessed — just reasons on the diff text).
-- The Remediation Agent runs on **Cursor cloud runtime**. It clones the ADO repo using the PAT-embedded URL, so your local workspace is never touched.
+- The Review Agent runs through the provider selected by `LLM_PROVIDER`.
+- The Remediation Agent still runs on **Cursor cloud runtime**. It clones the ADO repo using the PAT-embedded URL, so your local workspace is never touched.
+- If you choose `LLM_PROVIDER=claude` and still want to use Fix It, keep `CURSOR_API_KEY` configured so remediation can fall back to Cursor.
 - The cloud VM needs outbound access to `dev.azure.com`. This works for public Azure DevOps. For on-premise ADO Server, use local runtime instead (update the Cursor provider to use `local: { cwd }` with the repo already checked out).
 - Reviewed files are limited to 25 files and 12,000 chars per file to stay within model context limits.
 

@@ -40,6 +40,11 @@ export interface CursorProviderConfig {
   reviewModelId?: string;
 }
 
+export interface ClaudeProviderConfig {
+  apiKey: string;
+  modelId?: string;
+}
+
 export type LlmProviderErrorCode =
   | "unsupported-provider"
   | "agent-create-failed"

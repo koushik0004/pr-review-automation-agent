@@ -1,19 +1,28 @@
 export interface AppConfig {
   provider: string;
   cursorApiKey?: string;
+  claudeApiKey?: string;
   azureDevOpsToken: string;
   reviewModelId?: string;
+  claudeModelId?: string;
 }
 
 export function loadAppConfig(): AppConfig {
   const provider = process.env.LLM_PROVIDER?.trim() || "cursor";
   const cursorApiKey = process.env.CURSOR_API_KEY?.trim();
+  const claudeApiKey =
+    process.env.CLAUDE_API_KEY?.trim() ||
+    process.env.ANTHROPIC_API_KEY?.trim();
   const azureDevOpsToken = process.env.AZURE_DEVOPS_TOKEN?.trim();
   const reviewModelId = process.env.LLM_MODEL?.trim() || undefined;
+  const claudeModelId = process.env.CLAUDE_MODEL?.trim() || undefined;
 
   const missing: string[] = [];
   if (!azureDevOpsToken) missing.push("AZURE_DEVOPS_TOKEN");
   if (provider === "cursor" && !cursorApiKey) missing.push("CURSOR_API_KEY");
+  if (provider === "claude" && !claudeApiKey) {
+    missing.push("CLAUDE_API_KEY or ANTHROPIC_API_KEY");
+  }
 
   if (missing.length > 0) {
     console.error(
@@ -26,7 +35,9 @@ export function loadAppConfig(): AppConfig {
   return {
     provider,
     cursorApiKey,
+    claudeApiKey,
     azureDevOpsToken: azureDevOpsToken!,
     reviewModelId,
+    claudeModelId,
   };
 }

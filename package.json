@@ -9,6 +9,7 @@
     "build:run": "tsc && node dist/orchestrator.js"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^0.107.0",
     "@cursor/sdk": "latest",
     "@types/diff": "^7.0.2",
     "azure-devops-node-api": "^14.1.0",

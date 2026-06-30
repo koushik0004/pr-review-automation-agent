@@ -1,17 +1,29 @@
 import type { LlmProvider } from "./provider";
 import { createCursorProvider } from "./providers/cursor";
-import { LlmProviderError, type CursorProviderConfig } from "./types";
+import { createClaudeProvider } from "./providers/claude";
+import {
+  LlmProviderError,
+  type ClaudeProviderConfig,
+  type CursorProviderConfig,
+} from "./types";
 
 export interface ProviderSelectionConfig {
   provider: string;
   cursorApiKey?: string;
+  claudeApiKey?: string;
   reviewModelId?: string;
+  claudeModelId?: string;
 }
 
-const PROVIDERS: Record<string, (config: CursorProviderConfig) => LlmProvider> =
-  {
-    cursor: createCursorProvider,
-  };
+const PROVIDERS: Record<
+  string,
+  (
+    config: CursorProviderConfig | ClaudeProviderConfig
+  ) => LlmProvider
+> = {
+  cursor: createCursorProvider,
+  claude: createClaudeProvider,
+};
 
 export function createLlmProvider(
   config: ProviderSelectionConfig
@@ -26,12 +38,25 @@ export function createLlmProvider(
     });
   }
 
-  if (!config.cursorApiKey) {
+  if (config.provider === "cursor" && !config.cursorApiKey) {
     throw new Error("Missing required environment variable: CURSOR_API_KEY");
   }
 
+  if (config.provider === "claude" && !config.claudeApiKey) {
+    throw new Error(
+      "Missing required environment variable: CLAUDE_API_KEY or ANTHROPIC_API_KEY"
+    );
+  }
+
+  if (config.provider === "claude") {
+    return providerFactory({
+      apiKey: config.claudeApiKey!,
+      modelId: config.claudeModelId,
+    });
+  }
+
   return providerFactory({
-    apiKey: config.cursorApiKey,
+    apiKey: config.cursorApiKey!,
     reviewModelId: config.reviewModelId,
   });
 }

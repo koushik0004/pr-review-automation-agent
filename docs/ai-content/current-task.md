@@ -1,6 +1,6 @@
 # Current Task
 
 - Provider-neutral LLM abstraction has been added around the existing Cursor runtime.
-- The orchestrator now loads config/env once, creates a provider, and passes it into the review and remediation flows.
-- Next step is to add additional providers behind the same `LlmProvider` interface.
+- Claude support has been added behind the shared provider boundary.
+- The orchestrator still uses the selected provider for review runs and keeps Cursor cloud available for remediation.
 - Keep Cursor as the default provider until a different provider is selected in env.
