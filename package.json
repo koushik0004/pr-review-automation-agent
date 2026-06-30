@@ -1,0 +1,23 @@
+{
+  "name": "pr-review-agent",
+  "version": "1.0.0",
+  "description": "Azure DevOps PR Review + Remediation Agents powered by Cursor SDK",
+  "main": "dist/orchestrator.js",
+  "scripts": {
+    "start": "ts-node src/orchestrator.ts",
+    "build": "tsc",
+    "build:run": "tsc && node dist/orchestrator.js"
+  },
+  "dependencies": {
+    "@cursor/sdk": "latest",
+    "@types/diff": "^7.0.2",
+    "azure-devops-node-api": "^14.1.0",
+    "diff": "^9.0.0",
+    "dotenv": "^16.4.5"
+  },
+  "devDependencies": {
+    "@types/node": "^20.12.0",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.4.5"
+  }
+}
