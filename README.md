@@ -75,3 +75,57 @@ pr-review-agent/
 - The Remediation Agent runs on **Cursor cloud runtime**. It clones the ADO repo using the PAT-embedded URL, so your local workspace is never touched.
 - The cloud VM needs outbound access to `dev.azure.com`. This works for public Azure DevOps. For on-premise ADO Server, use local runtime instead (update `remediation-agent.ts` to use `local: { cwd }` with the repo already checked out).
 - Reviewed files are limited to 25 files and 12,000 chars per file to stay within model context limits.
+
+
+## Skill Running Order
+
+- $ pr-review-context-init
+- $ pr-review-codebase-map
+- $ llm-provider-audit
+- $ llm-provider-abstraction
+- $ add-claude-provider
+- $ add-openai-provider
+- $ add-openrouter-provider
+- $ provider-integration-test
+
+#### Example running skill
+
+```
+$ pr-review-context-init
+Initialize AI context only. Do not analyze or change app code.
+```
+
+```
+$ pr-review-codebase-map
+Analyze the codebase and map Cursor-specific coupling. Do not change code.
+```
+
+```
+$ llm-provider-audit
+Audit current provider implementation and create a step-by-step migration plan. Do not edit app code.
+```
+
+```
+$ llm-provider-abstraction
+Refactor current Cursor-only LLM usage into a provider-neutral abstraction while preserving existing behavior.
+```
+
+```
+$ add-claude-provider
+Add Claude API as a selectable LLM provider using the existing provider abstraction.
+```
+
+```
+$ add-openai-provider
+Add OpenAI API as a selectable LLM provider using the existing provider abstraction.
+```
+
+```
+$ add-openrouter-provider
+Add OpenRouter as a selectable LLM provider using the existing provider abstraction.
+```
+
+```
+$ provider-integration-test
+Validate all configured providers and fix small integration issues if needed.
+```
