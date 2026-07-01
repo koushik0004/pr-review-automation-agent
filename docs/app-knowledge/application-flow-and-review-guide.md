@@ -183,3 +183,140 @@ Rules for review comments:
 - If exact code is unknown, suggest a safe direction.
 - If multiple solutions exist, recommend the simplest one first.
 - Avoid vague comments like "fix this", "bad code", or "not scalable".
+
+# Good vs Bad PR Review Comment Examples
+
+## Missing error handling
+
+Bad comment:
+"This needs better error handling."
+
+Good comment:
+
+**Problem**
+`src/orchestrator.ts` should not assume the remediation or thread update will always succeed. If `resolveThread()` or `ignoreThread()` throws after a fix is pushed, the PR thread can stay Active even though the local flow looked successful.
+
+**Why this matters**
+The terminal output can claim progress that Azure DevOps never received. That leaves the review state inconsistent and makes it hard to trust the result of a run.
+
+**Suggested solution**
+Wrap the thread update in a per-comment `try/catch`, log the failed thread ID, and continue processing the remaining comments. If the update fails, surface a clear warning at the end of the run.
+
+**Example**
+```ts
+try {
+  await ado.resolveThread(comment.threadId);
+} catch (error) {
+  console.error(`Failed to resolve thread ${comment.threadId}:`, error);
+}
+```
+
+**Severity**
+Medium
+
+## Unsafe null/undefined access
+
+Bad comment:
+"This could be null."
+
+Good comment:
+
+**Problem**
+`src/ado/client.ts` and `src/orchestrator.ts` should not rely on `threadId` or PR metadata fields being present without a guard. A malformed ADO response or an invalid review item could make `comment.threadId` undefined.
+
+**Why this matters**
+An undefined access here can crash the run in the middle of a PR review. It also makes the review output harder to recover from because one bad item can stop all later comments.
+
+**Suggested solution**
+Keep the existing guard style and add an explicit branch for missing identifiers so the app can skip the broken item and continue. Log which PR comment was skipped and why.
+
+**Example**
+```ts
+if (comment.threadId == null) {
+  console.warn(`Skipping comment without threadId for ${comment.file}:${comment.line}`);
+  continue;
+}
+```
+
+**Severity**
+High
+
+## Weak API response validation
+
+Bad comment:
+"The API response should be checked more."
+
+Good comment:
+
+**Problem**
+`src/agents/review-agent.ts` currently depends on the provider returning a clean JSON array of review comments. If the model emits extra prose or a partial object, the parser can silently return no comments.
+
+**Why this matters**
+The user may think the PR passed review when the model response was actually malformed. That hides provider issues and reduces trust in the tool.
+
+**Suggested solution**
+Validate the parsed payload more strictly and fail loudly when the response is not an array of objects with `file`, `line`, `severity`, and `body`. If parsing fails, return a visible error instead of only warning and continuing.
+
+**Example**
+```ts
+if (!Array.isArray(parsed)) {
+  throw new Error("Review response must be a JSON array");
+}
+```
+
+**Severity**
+High
+
+## Poor separation of concerns
+
+Bad comment:
+"This file does too much."
+
+Good comment:
+
+**Problem**
+`src/orchestrator.ts` is starting to mix CLI parsing, review orchestration, per-comment decision handling, and error reporting. That makes it harder to isolate review flow changes from Azure DevOps plumbing.
+
+**Why this matters**
+When one file owns too many responsibilities, small behavior changes become risky and hard to test. In this app that can lead to accidental regressions in thread status updates or remediation flow.
+
+**Suggested solution**
+Extract the per-comment decision loop into a helper or service, and keep `orchestrator.ts` focused on top-level control flow. Leave Azure DevOps calls in `src/ado/client.ts` and review parsing in `src/agents/review-agent.ts`.
+
+**Example**
+```ts
+await handleReviewComment({
+  comment,
+  adoClient,
+  remediationAgent,
+});
+```
+
+**Severity**
+Medium
+
+## Missing loading/error UI state
+
+Bad comment:
+"Add loading state."
+
+Good comment:
+
+**Problem**
+This CLI has no browser UI, but it still needs visible status feedback while waiting on PR fetches, review generation, or remediation runs. If `src/orchestrator.ts` only prints a final success or failure, the user cannot tell whether the app is still working or stuck.
+
+**Why this matters**
+Long-running Azure DevOps and LLM calls can look frozen in the terminal. Without explicit progress and error messages, users may interrupt a healthy run or miss the reason for a failure.
+
+**Suggested solution**
+Print a short status line before each major phase and a specific error message when a phase fails. For example, log when fetching PR metadata starts, when review comments are being generated, and when remediation is running.
+
+**Example**
+```ts
+console.log("Fetching PR metadata...");
+console.log("Generating review comments...");
+console.log("Running remediation for thread 123...");
+```
+
+**Severity**
+Low
