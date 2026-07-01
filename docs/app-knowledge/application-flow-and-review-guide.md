@@ -320,3 +320,50 @@ console.log("Running remediation for thread 123...");
 
 **Severity**
 Low
+
+# Recommended Future Improvements
+
+## Architecture
+- Split the long orchestration loop in `src/orchestrator.ts` into smaller helpers for review posting, user decisions, and final summarization.
+- Add a shared run-context object so PR metadata, thread IDs, and comment state do not get passed around ad hoc.
+- Separate terminal interaction concerns from Azure DevOps state updates so each layer is easier to test.
+
+## Error handling
+- Add per-comment `try/catch` handling so one failed thread update does not stop the entire review session.
+- Retry transient Azure DevOps and provider failures with a small backoff for fetch, post, and resolve operations.
+- Promote malformed provider output to a visible error when the response cannot be parsed into usable review comments.
+
+## Type safety
+- Tighten validation around parsed review comments so `file`, `line`, `severity`, and `body` are guaranteed before posting.
+- Replace repeated optional checks with narrow helper functions for thread IDs and PR fields.
+- Add explicit types for any intermediate review-flow objects created in `src/orchestrator.ts`.
+
+## API/provider integration
+- Keep provider selection fully env-driven and validate unsupported provider names before any network calls.
+- Add focused checks for provider-specific response shapes in the adapters under `src/llm/providers/`.
+- Make Azure DevOps thread status updates resilient to stale thread IDs or partially deleted review threads.
+
+## UI/UX
+- Print clearer phase markers for fetch, review, post, decision, and remediation steps.
+- Add a concise end-of-run summary that shows how many comments were fixed, ignored, or left active.
+- Improve terminal warnings when a comment cannot be mapped back to a valid file or thread.
+
+## Testing
+- Add unit tests for review-comment parsing and invalid provider output.
+- Add coverage for PR URL parsing, unsupported providers, and missing required environment variables.
+- Add scenario tests for thread update failures and remediation error paths.
+
+## Documentation
+- Keep `README.md` aligned with the actual supported scripts, env vars, and provider setup steps.
+- Document the review comment JSON contract alongside the human-readable comment body format.
+- Update the troubleshooting notes when new failure modes or provider behaviors are added.
+
+# Maintenance Checklist
+
+- [ ] Which layer am I changing?
+- [ ] Does this affect API contracts?
+- [ ] Does this affect UI state?
+- [ ] Have I handled loading/error/empty states?
+- [ ] Have I validated external data?
+- [ ] Have I added or updated tests?
+- [ ] Have I updated documentation if the flow changed?
