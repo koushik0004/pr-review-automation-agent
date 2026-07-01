@@ -144,3 +144,42 @@ The table below focuses on failure modes that are actually reachable in this CLI
 | Unhandled promise errors | Any awaited ADO, provider, or remediation call throws inside the main control loop | The current run stops immediately and later comments are not processed | `main().catch()` logs `[Fatal]` and exits with code 1, but there is no per-comment recovery path | Add per-issue `try/catch` blocks so one failing comment does not abort the rest of the review session |
 | Runtime TypeScript / JavaScript errors | Invalid PR URL input, unexpected runtime exceptions from SDKs, or accidental undefined access in future changes | Startup or mid-run crash | `getPrUrl()` exits for missing/invalid CLI input; the review JSON parser is guarded; `main().catch()` handles uncaught runtime exceptions | Keep guards close to new code and add tests around PR parsing, provider selection, and comment parsing regressions |
 | Build / startup failure | TypeScript compilation fails, dependencies are missing, or an import/module resolution problem occurs before `main()` runs | `npm run build` fails, or `npm start` crashes before any PR processing begins | There is no in-app recovery for build-time failures; `npm run build` and `npm run build:run` fail fast by design | Treat `npm run build` as the gate in CI and keep `package.json` scripts aligned with the actual entry point |
+
+# PR Review Comment Structure Guide
+
+Review comments should be written as a structured, actionable explanation of a real issue. This guide is for the human-facing content inside each review comment body, while the app still transports comments as JSON objects with `file`, `line`, `severity`, and `body`.
+
+Every review comment should contain:
+- Problem
+- Why this matters
+- Suggested solution
+- Optional code example
+- Severity
+
+Use this format in the comment body:
+
+````md
+**Problem**
+Explain the exact issue.
+
+**Why this matters**
+Explain the risk, bug, maintainability issue, performance issue, security issue, or UX issue.
+
+**Suggested solution**
+Give a clear fix direction.
+
+**Example**
+```ts
+// optional code example
+```
+
+**Severity**
+Low / Medium / High / Critical
+````
+
+Rules for review comments:
+- Do not leave only criticism.
+- Every issue comment must include an actionable fix.
+- If exact code is unknown, suggest a safe direction.
+- If multiple solutions exist, recommend the simplest one first.
+- Avoid vague comments like "fix this", "bad code", or "not scalable".
