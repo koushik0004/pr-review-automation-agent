@@ -5,6 +5,7 @@ import Anthropic, {
   InternalServerError,
   RateLimitError,
 } from "@anthropic-ai/sdk";
+import type { ThinkingConfigParam } from "@anthropic-ai/sdk/resources/messages/messages";
 import type { LlmProvider } from "../provider";
 import {
   LlmProviderError,
@@ -40,6 +41,7 @@ export function createClaudeProvider(
         kind: request.kind,
         modelId: config.modelId ?? DEFAULT_CLAUDE_MODEL_ID,
         prompt: request.prompt,
+        thinking: config.thinking,
       });
     },
   };
@@ -50,10 +52,14 @@ async function runClaudeMessage(options: {
   kind: LlmTaskRequest["kind"];
   modelId: string;
   prompt: string;
+  thinking?: ClaudeProviderConfig["thinking"];
 }): Promise<LlmTaskResponse> {
+  const thinking = buildThinkingConfig(options.thinking);
+
   const stream = options.client.messages.stream({
     model: options.modelId,
     max_tokens: MAX_OUTPUT_TOKENS,
+    ...(thinking ? { thinking } : {}),
     messages: [{ role: "user", content: options.prompt }],
   });
 
@@ -85,6 +91,49 @@ async function runClaudeMessage(options: {
 
     throw normalizeClaudeError(err);
   }
+}
+
+function buildThinkingConfig(
+  thinking: ClaudeProviderConfig["thinking"]
+): ThinkingConfigParam | undefined {
+  if (!thinking || thinking.type === "disabled") {
+    return undefined;
+  }
+
+  if (thinking.type === "adaptive") {
+    return thinking.display
+      ? { type: "adaptive", display: thinking.display }
+      : { type: "adaptive" };
+  }
+
+  const budgetTokens = thinking.budgetTokens ?? 4000;
+  if (budgetTokens < 1024) {
+    throw new LlmProviderError({
+      provider: "claude",
+      code: "agent-run-failed",
+      message:
+        "Claude thinking budget must be at least 1024 tokens when thinking is enabled.",
+    });
+  }
+  if (budgetTokens >= MAX_OUTPUT_TOKENS) {
+    throw new LlmProviderError({
+      provider: "claude",
+      code: "agent-run-failed",
+      message:
+        "Claude thinking budget must be lower than max output tokens (4096).",
+    });
+  }
+
+  return thinking.display
+    ? {
+        type: "enabled",
+        budget_tokens: budgetTokens,
+        display: thinking.display,
+      }
+    : {
+        type: "enabled",
+        budget_tokens: budgetTokens,
+      };
 }
 
 function extractText(content: Array<{ type: string; text?: string }>): string {

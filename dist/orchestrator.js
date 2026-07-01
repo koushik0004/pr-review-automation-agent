@@ -111,7 +111,10 @@ async function main() {
         printComment(oneBasedIndex, comments.length, comment);
         const decision = resolveDecision(oneBasedIndex, flags)
             ?? await askDecision();
-        if (decision === "fix") {
+        if (decision.kind === "abort") {
+            endApplication(decision.reason);
+        }
+        if (decision.value === "fix") {
             console.log(`\n[Remediation Agent] Spawning fix for issue ${oneBasedIndex}/${comments.length}...`);
             const result = await (0, remediation_agent_1.runRemediationAgent)(comment, meta, getRemediationProvider(config), pat);
             if (result.success) {
@@ -175,16 +178,19 @@ function parseFlags() {
  */
 function resolveDecision(index, flags) {
     if (flags.fixAll)
-        return "fix";
+        return { kind: "decision", value: "fix" };
     if (flags.ignoreAll)
-        return "ignore";
+        return { kind: "decision", value: "ignore" };
     if (flags.fixIndices.size > 0) {
-        return flags.fixIndices.has(index) ? "fix" : "ignore";
+        return {
+            kind: "decision",
+            value: flags.fixIndices.has(index) ? "fix" : "ignore",
+        };
     }
     // No flags — check if stdin is a TTY; if not, default to ignore
     if (!process.stdin.isTTY) {
         console.log(`  (non-interactive: defaulting to ignore)`);
-        return "ignore";
+        return { kind: "decision", value: "ignore" };
     }
     return null;
 }
@@ -226,9 +232,27 @@ async function askDecision() {
         rl.question("\n  > Fix It [f] or Ignore [i]? ", (answer) => {
             rl.close();
             const trimmed = answer.trim().toLowerCase();
-            resolve(trimmed === "f" || trimmed === "fix" ? "fix" : "ignore");
+            if (trimmed === "f" || trimmed === "fix") {
+                resolve({ kind: "decision", value: "fix" });
+                return;
+            }
+            if (trimmed === "i" || trimmed === "ignore") {
+                resolve({ kind: "decision", value: "ignore" });
+                return;
+            }
+            resolve({
+                kind: "abort",
+                reason: `Unsupported input "${answer.trim() || "<empty>"}". Expected "f" for Fix It or "i" for Ignore.`,
+            });
         });
     });
+}
+function endApplication(reason) {
+    console.log(`\n${"═".repeat(60)}`);
+    console.log(`  Application ending`);
+    console.log(`  Reason: ${reason}`);
+    console.log(`${"═".repeat(60)}\n`);
+    process.exit(0);
 }
 function getRemediationProvider(config) {
     if (remediationProvider) {

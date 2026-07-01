@@ -38,6 +38,7 @@ function createLlmProvider(config) {
         return providerFactory({
             apiKey: config.claudeApiKey,
             modelId: config.claudeModelId,
+            thinking: config.claudeThinking,
         });
     }
     if (provider === "openai") {

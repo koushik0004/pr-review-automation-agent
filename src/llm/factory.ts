@@ -19,6 +19,7 @@ export interface ProviderSelectionConfig {
   openrouterApiKey?: string;
   reviewModelId?: string;
   claudeModelId?: string;
+  claudeThinking?: ClaudeProviderConfig["thinking"];
   openaiModelId?: string;
   openrouterModelId?: string;
   openrouterBaseUrl?: string;
@@ -78,6 +79,7 @@ export function createLlmProvider(
     return providerFactory({
       apiKey: config.claudeApiKey!,
       modelId: config.claudeModelId,
+      thinking: config.claudeThinking,
     });
   }
 

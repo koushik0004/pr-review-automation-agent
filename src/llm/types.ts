@@ -43,6 +43,13 @@ export interface CursorProviderConfig {
 export interface ClaudeProviderConfig {
   apiKey: string;
   modelId?: string;
+  thinking?: ClaudeThinkingConfig;
+}
+
+export interface ClaudeThinkingConfig {
+  type: "enabled" | "adaptive" | "disabled";
+  budgetTokens?: number;
+  display?: "summarized" | "omitted";
 }
 
 export interface OpenAIProviderConfig {

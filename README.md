@@ -29,6 +29,10 @@ Edit `.env`:
 LLM_PROVIDER=cursor               # Selects the provider implementation
 CURSOR_API_KEY=cursor_...          # From https://cursor.com/dashboard/cloud-agents
 CLAUDE_API_KEY=sk-ant-...          # Or set ANTHROPIC_API_KEY instead
+ANTHROPIC_MODEL=claude-sonnet-4-6  # Optional Anthropic-style Claude model alias
+CLAUDE_THINKING_TYPE=enabled        # Optional thinking mode for Claude
+CLAUDE_THINKING_BUDGET_TOKENS=4000  # Optional thinking budget; must be < 4096
+CLAUDE_THINKING_DISPLAY=summarized   # Optional thinking display mode
 OPENAI_API_KEY=sk-proj-...         # OpenAI API key
 OPENROUTER_API_KEY=sk-or-...       # OpenRouter API key
 AZURE_DEVOPS_TOKEN=your_pat_here   # ADO PAT with Code (Read & Write) + PR Threads (Read & Write)
@@ -97,6 +101,7 @@ pr-review-agent/
 - If you choose `LLM_PROVIDER=claude`, `LLM_PROVIDER=openai`, or `LLM_PROVIDER=openrouter` and still want to use Fix It, keep `CURSOR_API_KEY` configured so remediation can fall back to Cursor.
 - The cloud VM needs outbound access to `dev.azure.com`. This works for public Azure DevOps. For on-premise ADO Server, use local runtime instead (update the Cursor provider to use `local: { cwd }` with the repo already checked out).
 - Reviewed files are limited to 25 files and 12,000 chars per file to stay within model context limits.
+- Claude thinking maps directly to Anthropic's `thinking` request field. Keep the budget below `max_tokens` and at or above 1024 when enabled.
 
 
 ## Skill Running Order
